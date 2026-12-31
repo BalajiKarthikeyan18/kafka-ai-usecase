@@ -32,7 +32,7 @@ Deleting and recreating a Kafka topic permanently deletes its messages. The app 
 
 Topic configuration preservation is best-effort: the app preserves non-default, writable, non-sensitive topic configuration values returned by Kafka `describe_configs`, along with partition count and replication factor. Broker defaults and inherited settings are not copied as explicit topic overrides.
 
-The app does not preserve consumer-group offsets, ACLs, or external dependencies. Review these separately before recreating a topic. Topic deletion may also be disabled by cluster policy or insufficient permissions.
+The app does not preserve consumer-group offsets, ACLs, or external dependencies. Review these separately before recreating a topic. The app does not rely on an `is_internal` attribute from `TopicMetadata`, because that attribute is not exposed by the `confluent-kafka` Python AdminClient metadata object. Avoid entering broker-managed internal topic names. Topic deletion may also be disabled by cluster policy or insufficient permissions.
 
 ## Prerequisites
 

@@ -268,10 +268,55 @@ def check_subject(subject):
         versions = sr_request("GET", f"/subjects/{quote(subject, safe='')}/versions")
         return versions
     except RuntimeError as exc:
-        # A 404 means the subject has not been registered. Do not swallow auth/server errors.
+        # A 404 means the subject has no active versions. Do not swallow auth/server errors.
         if "HTTP 404" in str(exc):
             return []
         raise
+
+
+def delete_subject_soft_and_hard(subject):
+    """
+    Delete every version associated with a subject:
+      1. Soft-delete the subject.
+      2. Permanently (hard) delete the soft-deleted subject.
+    Calling both operations even when the subject is not active also cleans up
+    a subject that may have been soft-deleted during an earlier failed run.
+    """
+    endpoint, session = schema_registry_session()
+    encoded_subject = quote(subject, safe='')
+
+    soft_response = session.delete(
+        f"{endpoint}/subjects/{encoded_subject}",
+        timeout=30,
+    )
+    if soft_response.status_code not in (200, 404):
+        raise RuntimeError(
+            f"Schema Registry soft deletion failed (HTTP {soft_response.status_code}): "
+            f"{soft_response.text}"
+        )
+
+    hard_response = session.delete(
+        f"{endpoint}/subjects/{encoded_subject}",
+        params={"permanent": "true"},
+        timeout=30,
+    )
+    if hard_response.status_code not in (200, 404):
+        raise RuntimeError(
+            f"Schema Registry hard deletion failed (HTTP {hard_response.status_code}): "
+            f"{hard_response.text}"
+        )
+
+    remaining_versions = check_subject(subject)
+    if remaining_versions:
+        raise RuntimeError(
+            f"Subject cleanup verification failed: {len(remaining_versions)} active version(s) remain."
+        )
+
+    return {
+        "soft_delete_http_status": soft_response.status_code,
+        "hard_delete_http_status": hard_response.status_code,
+        "remaining_active_versions": 0,
+    }
 
 
 def render_review(review):
@@ -417,7 +462,10 @@ if "schema_review" in st.session_state:
                             {},
                         )
 
-                with st.spinner("Registering schema..."):
+                with st.spinner("Soft-deleting and hard-deleting the existing Schema Registry subject..."):
+                    deletion_result = delete_subject_soft_and_hard(subject)
+
+                with st.spinner("Registering the uploaded schema as a fresh subject..."):
                     registration = register_schema(
                         subject,
                         st.session_state["validated_schema_text"],
@@ -425,7 +473,18 @@ if "schema_review" in st.session_state:
                     )
                     latest = fetch_latest_schema(subject)
 
-                st.success("Schema registration completed successfully.")
+                if latest.get("version") != 1:
+                    raise RuntimeError(
+                        f"Schema was registered, but Schema Registry returned version "
+                        f"{latest.get('version')} instead of Version 1. Check for remaining "
+                        f"soft-deleted subject state or concurrent registrations."
+                    )
+
+                st.success("Schema replacement completed. The subject now has exactly one active version (Version 1).")
+                st.caption(
+                    "Existing subject versions were soft-deleted and permanently deleted before "
+                    "the new schema was registered."
+                )
                 metric_cols = st.columns(4)
                 metric_cols[0].metric("Schema ID", registration.get("id", latest.get("id", "—")))
                 metric_cols[1].metric("Subject", latest.get("subject", subject))
@@ -438,6 +497,8 @@ if "schema_review" in st.session_state:
                     "version": latest.get("version"),
                     "id": latest.get("id"),
                     "schemaType": latest.get("schemaType"),
+                    "active_versions_after_registration": check_subject(subject),
+                    "subject_deletion": deletion_result,
                     "registration_response": registration,
                 })
             except Exception as exc:
