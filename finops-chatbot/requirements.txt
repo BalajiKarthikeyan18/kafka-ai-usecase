@@ -1,6 +1,0 @@
-streamlit
-pandas
-requests
-python-dotenv
-google-genai
-mcp

@@ -1,7 +1,0 @@
-{
-  "is_error": false,
-  "structured_content": null,
-  "content": [
-    "Failed to fetch partition offsets for \"mcp-test-topic\": Kafka error (-185): Local: Timed out"
-  ]
-}

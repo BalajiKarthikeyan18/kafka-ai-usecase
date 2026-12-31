@@ -1,0 +1,23 @@
+{
+  "type": "record",
+  "name": "SampleTopicEvent",
+  "namespace": "com.company.events",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": "string"
+    },
+    {
+      "name": "customer_id",
+      "type": "string"
+    },
+    {
+      "name": "amount",
+      "type": "integer"
+    },
+    {
+      "name": "event_timestamp",
+      "type": "long"
+    }
+  ]
+}

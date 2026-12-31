@@ -1,0 +1,40 @@
+{
+  "type": "record",
+  "name": "SampleTopicEvent",
+  "namespace": "com.company.events",
+  "doc": "Schema for sample topic events",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": "string"
+    },
+    {
+      "name": "customer_id",
+      "type": "string"
+    },
+    {
+      "name": "amount",
+      "type": "double"
+    },
+    {
+      "name": "event_timestamp",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      }
+    },
+    {
+      "name": "event_status",
+      "type": {
+        "type": "enum",
+        "name": "EventStatus",
+        "symbols": [
+          "CREATED",
+          "PROCESSING",
+          "COMPLETED",
+          "FAILED"
+        ]
+      }
+    }
+  ]
+}
